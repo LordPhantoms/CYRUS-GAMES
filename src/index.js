@@ -16,6 +16,22 @@ function roomId() {
 function cleanName(value) {
   return String(value || "بازیکن").replace(/[<>]/g, "").trim().slice(0, 20) || "بازیکن";
 }
+async function resolveBotUsername(env) {
+  if (env.BOT_USERNAME && env.BOT_USERNAME !== "YOUR_BOT_USERNAME") return env.BOT_USERNAME.replace(/^@/, "");
+  if (!env.BOT_TOKEN) return "";
+  try {
+    const response = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/getMe`);
+    const data = await response.json();
+    return data.ok ? (data.result.username || "") : "";
+  } catch { return ""; }
+}
+async function telegramSend(env, chatId, text) {
+  return fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/sendMessage`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ chat_id: chatId, text })
+  });
+}
 async function telegramUser(initData, token) {
   if (!initData || !token) return null;
   const params = new URLSearchParams(initData);
@@ -42,7 +58,7 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
     if (url.pathname === "/api/config") {
-      return json({ appName: env.APP_NAME || "CYRUS GAMES", botUsername: env.BOT_USERNAME || "" });
+      return json({ appName: env.APP_NAME || "CYRUS GAMES", botUsername: await resolveBotUsername(env) });
     }
 
     if (url.pathname === "/api/rooms" && request.method === "POST") {
@@ -90,9 +106,26 @@ export default {
 
     if (url.pathname === "/api/telegram/webhook" && request.method === "POST") {
       if (!env.BOT_TOKEN) return json({ ok: false, error: "Bot token is not configured" }, 503);
-      const update = await request.json();
+      if (env.WEBHOOK_SECRET && request.headers.get("X-Telegram-Bot-Api-Secret-Token") !== env.WEBHOOK_SECRET) {
+        return json({ ok: false, error: "Unauthorized" }, 401);
+      }
+      let update;
+      try { update = await request.json(); } catch { return json({ ok: false }, 400); }
       const msg = update.message;
-      if (msg?.text?.startsWith("/start")) {
+      const command = String(msg?.text || "").trim().split(/\\s+/)[0].split("@")[0];
+      const isAdmin = Boolean(env.ADMIN_ID) && String(msg?.from?.id || "") === String(env.ADMIN_ID).trim();
+
+      if (command === "/admin" || command === "/stats" || command === "/ping") {
+        if (!isAdmin) {
+          await telegramSend(env, msg.chat.id, "⛔ این دستور فقط برای مدیر اصلی فعال است.");
+        } else if (command === "/ping") {
+          await telegramSend(env, msg.chat.id, "✅ CYRUS GAMES آنلاین است و ربات به Cloudflare متصل است.");
+        } else {
+          await telegramSend(env, msg.chat.id,
+            "👑 پنل مدیریت CYRUS GAMES\\n\\n✅ وضعیت Worker: آنلاین\\n✅ توکن ربات: تنظیم شده\\n✅ شناسه شما: مدیر اصلی\\n\\nدستورهای مدیر:\\n/admin - نمایش پنل\\n/stats - وضعیت سرویس\\n/ping - بررسی آنلاین بودن ربات"
+          );
+        }
+      } else if (msg?.text?.startsWith("/start")) {
         const first = cleanName(msg.from?.first_name);
         const webUrl = new URL("/", request.url).toString();
         const keyboard = {
