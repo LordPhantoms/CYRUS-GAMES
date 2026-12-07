@@ -16,13 +16,7 @@ class_name = "GameRoom"
 tag = "v1"
 new_sqlite_classes = ["GameRoom"]
 
-[[d1_databases]]
-binding = "DB"
-database_name = "cyrus-games-db"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
-migrations_dir = "migrations"
-
 [vars]
 APP_NAME = "CYRUS GAMES"
 BOT_USERNAME = "YOUR_BOT_USERNAME"
-# Set ADMIN_ID and BOT_TOKEN as secrets using wrangler secret put.
+# Configure BOT_TOKEN as a Worker secret after deployment.
