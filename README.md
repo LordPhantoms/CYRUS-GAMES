@@ -23,7 +23,7 @@
 ## معماری
 - Workers: API، سرویس سایت و webhook ربات
 - Durable Objects: یک actor برای هر اتاق، WebSocket زنده و وضعیت بازی
-- D1: داده‌های مسابقات و جدول امتیازات
+- D1: در این نسخه برای بالا آمدن سایت اجباری نیست؛ تا وقتی متصل نشود جدول برترین‌ها خالی می‌ماند.
 - Static Assets: فایل‌های سایت از طریق Worker
 
 Durable Objects برای هماهنگی WebSocket چند بازیکن در یک اتاق مناسب‌اند. این پروژه از API استاندارد WebSocket در Durable Object استفاده می‌کند؛ برای بهینه‌سازی هزینه در زمان بیکاری، مرحله بعد می‌تواند به Hibernation API منتقل شود.
@@ -41,16 +41,8 @@ npm install
 npx wrangler login
 ```
 
-## ۲) ساخت دیتابیس D1
-```bash
-npx wrangler d1 create cyrus-games-db
-```
-شناسه دیتابیس خروجی را در `wrangler.toml` جایگزین `REPLACE_WITH_D1_DATABASE_ID` کن.
-
-سپس:
-```bash
-npm run db:migrate:remote
-```
+## ۲) انتشار اولیه بدون دیتابیس
+برای راه‌اندازی اولیه، D1 لازم نیست. سایت و اتاق‌های زنده با Workers و Durable Objects اجرا می‌شوند. جدول برترین‌ها تا زمان اتصال D1 خالی خواهد بود.
 
 ## ۳) تنظیم متغیرها و Secretها
 در `wrangler.toml` مقدار `BOT_USERNAME` را با نام کاربری ربات بدون @ عوض کن.
