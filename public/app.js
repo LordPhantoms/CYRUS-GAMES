@@ -31,3 +31,31 @@ else if(id==="orbit"){let n=0,alive=true;a.innerHTML='<div class="big" id="orb">
 $("#createRoom").onclick=async()=>{let box=$("#roomInfo");box.textContent="در حال ساخت اتاق...";try{let r=await fetch("/api/room",{method:"POST"}).then(x=>x.json());let url=location.origin+"/?room="+encodeURIComponent(r.room);box.innerHTML="کد اتاق: "+r.room+"<br><button class='action' id='copy'>کپی لینک دعوت</button>";$("#copy").onclick=()=>navigator.clipboard.writeText(url)}catch{box.textContent="ساخت اتاق ممکن نشد؛ Worker را منتشر کن."}};
 $("#profileBtn").onclick=$("#navProfile").onclick=()=>alert("رکوردهای ذخیره‌شده روی همین دستگاه: "+total());$("#navGames").onclick=()=>$("#games").scrollIntoView({behavior:"smooth"});
 if(window.Telegram?.WebApp){Telegram.WebApp.ready();Telegram.WebApp.expand()}stats();render();
+/* CYRUS GAMES - live two-player tap duel */
+let duelSocket=null, duelRoom=null, duelPlayer=null, duelStarted=false;
+function duelPanel(room, invite, status){
+ const box=$("#roomInfo");
+ box.innerHTML=`<div class="duelbox"><b>⚔️ رقابت زنده دونفره</b><p id="duelStatus">${status}</p><div class="duelscores"><span>تو: <b id="myTaps">0</b></span><span>حریف: <b id="theirTaps">0</b></span></div><button class="action" id="duelTap" disabled>هنوز شروع نشده</button><button class="action" id="duelCopy">کپی لینک دعوت</button><small>کد اتاق: ${room}</small></div>`;
+ $("#duelCopy").onclick=()=>navigator.clipboard?.writeText(invite);
+ $("#duelTap").onclick=()=>{if(duelSocket?.readyState===1)duelSocket.send(JSON.stringify({type:"tap"}))};
+}
+function connectDuel(room, isHost){
+ duelRoom=room;duelPlayer=(crypto.randomUUID?.()||String(Math.random()).slice(2));
+ const invite=location.origin+"/?room="+encodeURIComponent(room);
+ duelPanel(room,invite,isHost?"اتاق ساخته شد؛ لینک را برای دوستت بفرست.":"در حال اتصال به اتاق...");
+ const proto=location.protocol==="https:"?"wss:":"ws:";
+ duelSocket=new WebSocket(proto+"//"+location.host+"/api/room/"+encodeURIComponent(room)+"/ws?player="+encodeURIComponent(duelPlayer));
+ duelSocket.onopen=()=>duelSocket.send(JSON.stringify({type:"join",player:duelPlayer}));
+ duelSocket.onmessage=e=>{let d;try{d=JSON.parse(e.data)}catch{return}
+ if(d.type==="room"){ $("#duelStatus").textContent=d.count===2?"هر دو بازیکن وارد شدند؛ آماده رقابت!":"منتظر بازیکن دوم..."; }
+ if(d.type==="start"){duelStarted=true;$("#duelTap").disabled=false;$("#duelTap").textContent="بزن!";$("#duelStatus").textContent="شروع شد! در ۱۰ ثانیه بیشترین لمس را ثبت کن.";}
+ if(d.type==="score"){ $("#myTaps").textContent=d.scores?.[duelPlayer]||0; const other=Object.keys(d.scores||{}).find(k=>k!==duelPlayer);$("#theirTaps").textContent=other?d.scores[other]:0;}
+ if(d.type==="end"){duelStarted=false;$("#duelTap").disabled=true;$("#duelTap").textContent="پایان رقابت";const mine=d.scores?.[duelPlayer]||0;const other=Object.keys(d.scores||{}).find(k=>k!==duelPlayer);const theirs=other?d.scores[other]:0;$("#duelStatus").textContent=mine>theirs?"🏆 برنده شدی!":mine<theirs?"این بار حریفت برنده شد.":"مساوی شدید!";}
+ if(d.type==="full")$("#duelStatus").textContent="این اتاق پر است؛ فقط دو نفر می‌توانند وارد شوند.";
+ if(d.type==="error")$("#duelStatus").textContent=d.message||"خطا در اتاق";
+ };
+ duelSocket.onclose=()=>{if($("#duelStatus"))$("#duelStatus").textContent="اتصال قطع شد؛ صفحه را تازه‌سازی کن."};
+}
+$("#createRoom").onclick=async()=>{const box=$("#roomInfo");box.textContent="در حال ساخت اتاق...";try{const r=await fetch("/api/room",{method:"POST"}).then(x=>x.json());if(!r.room)throw Error();history.replaceState(null,"","/?room="+encodeURIComponent(r.room));connectDuel(r.room,true)}catch{box.textContent="ساخت اتاق ناموفق بود."}};
+const invitedRoom=new URLSearchParams(location.search).get("room");
+if(invitedRoom)connectDuel(invitedRoom,false);
