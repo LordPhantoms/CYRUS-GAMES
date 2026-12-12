@@ -61,9 +61,9 @@ export default {
     const isStart = incoming === "/start" || incoming.startsWith("/start ");
     const isHelp = incoming === "/help";
     const text = isStart
-     ? "🎮 به CYRUS GAMES خوش آمدی!\\nبرای شروع بازی روی دکمه زیر بزن."
+     ? "🎮 به CYRUS GAMES خوش آمدی!\nبرای شروع بازی روی دکمه زیر بزن."
      : isHelp
-      ? "راهنمای CYRUS GAMES\\n/start - ورود به بازی‌ها\\n/help - راهنما"
+      ? "راهنمای CYRUS GAMES\n/start - ورود به بازی‌ها\n/help - راهنما"
       : "پیامت دریافت شد! برای ورود به بازی‌ها از دکمه زیر استفاده کن.";
 
     const keyboard = {
