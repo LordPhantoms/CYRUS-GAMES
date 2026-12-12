@@ -1,55 +1,33 @@
-const tg = window.Telegram?.WebApp;
-if (tg) { tg.ready(); tg.expand(); tg.setHeaderColor?.("#080808"); tg.setBackgroundColor?.("#080808"); }
-const $ = id => document.getElementById(id);
-let socket = null, activeRoom = null, myName = localStorage.getItem("cyrus_name") || tg?.initDataUnsafe?.user?.first_name || "";
-let mySymbol = null, myPlayerId = null, roomState = null, botUsername = "";
-const pathRoom = location.pathname.match(/^\/g\/([A-Z0-9]+)/i);
-function modal(html){$("modalContent").innerHTML=html;$("modal").classList.remove("hidden");}
-function closeModal(){if(socket){socket.close();socket=null;} $("modal").classList.add("hidden");}
-function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
-async function config(){try{const r=await fetch("/api/config");const d=await r.json();botUsername=d.botUsername||"";}catch{}}
-function namePrompt(title, actionLabel, callback){modal(`<span class="kicker">PLAYER SETUP</span><h2>${title}</h2><p style="color:#aaa;font-size:12px">اسم نمایشی خودت رو وارد کن.</p><input class="field" id="nameInput" maxlength="20" placeholder="نام بازیکن" value="${escapeHtml(myName)}"><div class="room-actions"><button id="nameGo">${actionLabel}</button></div>`);$("nameGo").onclick=()=>{myName=($("nameInput").value||"بازیکن").trim().slice(0,20);localStorage.setItem("cyrus_name",myName);callback();};}
-async function createRoom(game){
- if(game!=="tictactoe"){alert("این بازی در نسخه بعدی فعال می‌شود.");return;}
- namePrompt("ساخت اتاق جدید","ساخت اتاق",async()=>{
-  try{const r=await fetch("/api/rooms",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({game,name:myName})});const d=await r.json();if(!r.ok)throw Error(d.error||"خطا در ساخت اتاق");history.pushState({}, "", `/g/${d.roomId}`);connectRoom(d.roomId);}
-  catch(e){alert(e.message);}
- });
+const $=s=>document.querySelector(s), games=[
+{id:"reaction",name:"ضربه واکنش",desc:"در لحظه درست لمس کن",cat:"speed",emoji:"⚡"},
+{id:"tap",name:"شکار هدف",desc:"هدف‌ها را سریع پیدا کن",cat:"arcade",emoji:"🎯"},
+{id:"memory",name:"حافظه نور",desc:"خانه‌های روشن را به خاطر بسپار",cat:"brain",emoji:"🧠"},
+{id:"sequence",name:"ترتیب رنگ",desc:"الگو را تکرار کن",cat:"brain",emoji:"🌈"},
+{id:"math",name:"حساب برق‌آسا",desc:"جواب محاسبه را سریع بده",cat:"speed",emoji:"➗"},
+{id:"maze",name:"هزارتوی نئون",desc:"راه خروج را پیدا کن",cat:"brain",emoji:"🧩"},
+{id:"stack",name:"برج تعادل",desc:"بلوک‌ها را دقیق روی هم بگذار",cat:"skill",emoji:"🏗️"},
+{id:"dodge",name:"فرار نئونی",desc:"از موانع دوری کن",cat:"arcade",emoji:"💥"},
+{id:"click",name:"سرعت انگشت",desc:"در زمان محدود بیشتر لمس کن",cat:"speed",emoji:"👆"},
+{id:"orbit",name:"مدار خطر",desc:"در مدار بمان و برخورد نکن",cat:"skill",emoji:"🪐"}];
+let scores=JSON.parse(localStorage.cyrusScores||"{}"), total=()=>Object.values(scores).reduce((a,b)=>a+b,0);
+function stats(){$("#records").textContent=Object.keys(scores).length;$("#total").textContent=total();if(window.Telegram?.WebApp?.initDataUnsafe?.user?.first_name)$("#hello").textContent="خوش اومدی "+Telegram.WebApp.initDataUnsafe.user.first_name+"؛ وقت رکورد زدنه!"}
+function render(filter="all"){$("#games").innerHTML=games.filter(g=>filter==="all"||g.cat===filter).map(g=>`<article class="game" data-id="${g.id}"><div class="emoji">${g.emoji}</div><h3>${g.name}</h3><p>${g.desc}</p><span class="tag">${{speed:"سرعتی",arcade:"آرکید",brain:"فکری",skill:"مهارتی"}[g.cat]}</span></article>`).join("");document.querySelectorAll(".game").forEach(e=>e.onclick=()=>start(e.dataset.id))}
+document.querySelectorAll("[data-filter]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-filter]").forEach(x=>x.classList.remove("active"));b.classList.add("active");render(b.dataset.filter)});
+function save(id,n){scores[id]=Math.max(scores[id]||0,n);localStorage.cyrusScores=JSON.stringify(scores);stats()}
+function open(title,desc){$("#modal").classList.remove("hidden");$("#gameContent").innerHTML=`<span class="eyebrow">مینی‌گیم اختصاصی CYRUS</span><h2>${title}</h2><p class="muted">${desc}</p><div class="playarea" id="area"></div><div class="scoreline" id="scoreline">رکورد: ${scores[title]||0}</div>`}
+$("#close").onclick=()=>$("#modal").classList.add("hidden");$("#modal").onclick=e=>{if(e.target.id==="modal")$("#modal").classList.add("hidden")};
+function start(id){let g=games.find(x=>x.id===id);open(g.name,g.desc);let a=$("#area"),line=$("#scoreline");const btn=(t,fn)=>{let b=document.createElement("button");b.className="action";b.textContent=t;b.onclick=fn;a.append(b);return b};const msg=t=>a.innerHTML=`<div><div class="big">✦</div><b>${t}</b></div>`;
+if(id==="reaction"){msg("برای شروع آماده‌ای؟");btn("شروع",()=>{msg("صبر کن تا سبز بشه...");let wait=700+Math.random()*2400,done=false,t=setTimeout(()=>{if(!done){a.innerHTML='<button class="target" id="hit"></button><p>همین الان!</p>';let at=Date.now();$("#hit").onclick=()=>{done=true;let s=Math.max(1,1000-(Date.now()-at));save(id,s);msg("زمان واکنش: "+(Date.now()-at)+" میلی‌ثانیه")}}},wait);a.onclick=()=>{if(!done&&a.textContent.includes("صبر")){done=true;clearTimeout(t);msg("زود زدی! دوباره تلاش کن.")}}})}
+else if(id==="tap"){let n=0;function next(){a.innerHTML='<button class="target" id="hit"></button><p>هدف را لمس کن · '+n+'</p>';$("#hit").onclick=()=>{n++;if(n>=15){save(id,n*10);msg("عالی! امتیاز: "+n*10);btn("دوباره",()=>start(id))}else next()}}btn("شروع شکار",next)}
+else if(id==="click"){let n=0;a.innerHTML='<div class="big" id="count">۰</div><p>در ۱۰ ثانیه هرچقدر می‌تونی لمس کن</p>';btn("شروع",()=>{n=0;let end=Date.now()+10000;let b=btn("لمس کن!",()=>{if(Date.now()<end){n++;$("#count").textContent=n}else{save(id,n);msg("نتیجه: "+n+" لمس");btn("دوباره",()=>start(id))}});let timer=setInterval(()=>{if(Date.now()>=end){clearInterval(timer);b.disabled=true;save(id,n);line.textContent="امتیاز این دور: "+n}},100)})}
+else if(id==="math"){let n=0,correct=0;function q(){if(n===10){save(id,correct*10);msg("نتیجه: "+correct+" از ۱۰");return}let x=2+Math.floor(Math.random()*18),y=1+Math.floor(Math.random()*12),ans=x+y;a.innerHTML=`<div class="big">${x} + ${y} = ؟</div><input class="field" id="answer" type="number" placeholder="جواب"><button class="action" id="check">ثبت جواب</button><p>${n+1} از ۱۰</p>` ;$("#check").onclick=()=>{if(Number($("#answer").value)===ans)correct++;n++;q()}}btn("شروع",q)}
+else if(id==="memory"){let seq=Array.from({length:5},()=>Math.floor(Math.random()*9)),i=0;a.innerHTML='<p>این ترتیب را به خاطر بسپار:</p><div class="big">'+seq.map(x=>x+1).join(" · ")+'</div>';btn("حفظ کردم",()=>{a.innerHTML='<input class="field" id="seq" placeholder="اعداد را پشت سر هم بنویس"><button class="action" id="ok">بررسی</button>';$("#ok").onclick=()=>{let ok=$("#seq").value.replace(/\D/g,"")===seq.map(x=>x+1).join("");save(id,ok?100:20);msg(ok?"آفرین! درست بود":"این بار نشد؛ دوباره تلاش کن")}})}
+else if(id==="sequence"){let seq=Array.from({length:4},()=>Math.floor(Math.random()*4));a.innerHTML='<p>الگو را به خاطر بسپار:</p><div class="big">'+seq.map(x=>"🟥🟦🟩🟨"[x]).join(" ")+'</div>';btn("شروع پاسخ",()=>{a.innerHTML='<div class="tiles">'+["🟥","🟦","🟩","🟨"].map((x,i)=>'<button class="tile" data-i="'+i+'">'+x+'</button>').join("")+'</div>';let chosen=[];document.querySelectorAll(".tile").forEach(b=>b.onclick=()=>{chosen.push(+b.dataset.i);if(chosen.length===seq.length){let ok=chosen.every((v,i)=>v===seq[i]);save(id,ok?100:20);msg(ok?"الگو را درست پیدا کردی!":"الگو اشتباه بود")}})})}
+else if(id==="stack"){let n=0; a.innerHTML='<div class="big" id="height">▰</div><p>با هر لمس یک طبقه به برج اضافه کن</p>';btn("قرار دادن بلوک",()=>{n++;$("#height").textContent="▰".repeat(Math.min(n,12));if(n>=12){save(id,n*10);msg("برج "+n+" طبقه‌ای ساختی!");btn("دوباره",()=>start(id))}})}
+else if(id==="dodge"){let n=0,alive=true;a.innerHTML='<div class="big" id="ship">🚀</div><p>هر بار لمس کن تا از مسیر خطر دور شوی</p>';let b=btn("حرکت!",()=>{if(!alive)return;n++;$("#ship").textContent=n%3===0?"💥":"🚀";if(Math.random()<.23||n>=20){alive=false;save(id,n*5);msg("پایان بازی · امتیاز "+n*5);btn("دوباره",()=>start(id))}})}
+else if(id==="maze"){let walls=new Set([1,5,8,10,12,16,19,22,25,27,30,34,36,39,42,45]);let pos=0,goal=48;a.innerHTML='<p>با کلیدهای جهت‌دار یا دکمه‌ها به خانه سبز برس</p><div class="maze" id="maze"></div><div><button class="action" id="left">←</button><button class="action" id="up">↑</button><button class="action" id="down">↓</button><button class="action" id="right">→</button></div>';function draw(){let m=$("#maze");m.innerHTML=Array.from({length:49},(_,i)=>'<div class="cell '+(walls.has(i)?"wall ":"")+(i===pos?"player ":"")+(i===goal?"goal":"")+'"></div>').join("")}function move(dx,dy){let x=pos%7+dx,y=Math.floor(pos/7)+dy,p=y*7+x;if(x<0||x>6||y<0||y>6||walls.has(p))return;pos=p;draw();if(pos===goal){save(id,100);msg("از هزارتو خارج شدی!");btn("دوباره",()=>start(id))}}$("#left").onclick=()=>move(-1,0);$("#right").onclick=()=>move(1,0);$("#up").onclick=()=>move(0,-1);$("#down").onclick=()=>move(0,1);draw()}
+else if(id==="orbit"){let n=0,alive=true;a.innerHTML='<div class="big" id="orb">🪐</div><p>برای حفظ مدار، به‌موقع لمس کن؛ هر بار سرعت بیشتر می‌شود.</p>';btn("شروع مدار",()=>{n=0;alive=true;let tick=()=>{if(!alive)return;n++;$("#orb").textContent=n%2?"🌑":"🪐";if(n>=15){alive=false;save(id,n*7);msg("مدار پایدار ماند! امتیاز "+n*7)}else setTimeout(tick,Math.max(180,700-n*30))};tick()})}
 }
-function openJoin(){modal(`<span class="kicker">JOIN ROOM</span><h2>ورود به اتاق</h2><input class="field" id="roomCode" placeholder="کد اتاق"><div class="room-actions"><button id="joinCode">ورود</button></div>`);$("joinCode").onclick=()=>{const id=$("roomCode").value.trim().toUpperCase();if(id)joinRoom(id);};}
-function joinRoom(id){
- namePrompt("ورود به اتاق "+id,"ادامه",()=>connectRoom(id));
-}
-function connectRoom(id){
- activeRoom=id;const proto=location.protocol==="https:"?"wss:":"ws:";
- socket=new WebSocket(`${proto}//${location.host}/ws/${id}?name=${encodeURIComponent(myName)}`);
- modal(`<span class="kicker">MULTIPLAYER ROOM</span><h2>اتاق ${id}</h2><p class="room-status">در حال اتصال به سرور...</p><div class="room-actions"><button class="muted" onclick="copyInvite()">کپی لینک دعوت</button></div>`);
- socket.onopen=()=>{renderRoomShell();};
- socket.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch{return;}if(m.type==="error"){modal(`<h2>خطا</h2><p>${escapeHtml(m.message)}</p>`);return;}if(m.type==="welcome"){myPlayerId=m.playerId;}if(m.type==="state"){roomState=m.room;renderRoom();}if(m.type==="chat"){appendChat(m.message);}};
- socket.onclose=()=>{if($("roomStatus"))$("roomStatus").textContent="اتصال قطع شد؛ صفحه را تازه‌سازی کن."};
- socket.onerror=()=>{if($("roomStatus"))$("roomStatus").textContent="خطا در اتصال. دوباره تلاش کن."};
-}
-function renderRoomShell(){
- modal(`<span class="kicker">LIVE MULTIPLAYER</span><h2>اتاق بازی <span style="color:#ff555e">${activeRoom}</span></h2><div class="players" id="players"></div><div class="room-status" id="roomStatus">منتظر بازیکن دوم...</div><div class="room-board" id="roomBoard"></div><div class="room-actions" style="justify-content:center"><button onclick="copyInvite()">کپی لینک دعوت</button><button class="muted" onclick="copyTelegramInvite()">دعوت در تلگرام</button><button class="muted" onclick="sendRematch()">بازی دوباره</button></div><div class="chat" id="chat"></div><div style="display:flex;gap:7px"><input class="field" id="chatInput" placeholder="پیام برای دوستت..." style="margin:0"><button class="primary" onclick="sendChat()">ارسال</button></div>`);
-}
-function renderRoom(){
- if(!$("roomBoard"))renderRoomShell();
- const players=roomState.players||[];mySymbol=players.findIndex(p=>p.id===myPlayerId)===0?"X":"O";
- $("players").innerHTML=players.map((p,i)=>`<span class="player-chip">${i===0?"✕":"○"} ${escapeHtml(p.name)} ${p.online?"🟢":"⚪"}</span>`).join("");
- let status=roomState.status==="waiting"?"منتظر بازیکن دوم...":roomState.winner?(roomState.winner==="draw"?"بازی مساوی شد":`بازیکن ${roomState.winner==="X"?"اول":"دوم"} برنده شد!`):(roomState.turn===mySymbol?"نوبت توئه":"نوبت حریفه");
- $("roomStatus").textContent=status;
- $("roomBoard").innerHTML=(roomState.board||Array(9).fill(null)).map((v,i)=>`<button class="cell" onclick="move(${i})" ${roomState.status!=="playing"||v||roomState.turn!==mySymbol?"disabled":""}>${v==="X"?"×":v==="O"?"○":""}</button>`).join("");
- $("chat").innerHTML=(roomState.messages||[]).map(m=>`<div class="chat-line"><b>${escapeHtml(m.name)}:</b> ${escapeHtml(m.text)}</div>`).join("");$("chat").scrollTop=$("chat").scrollHeight;
-}
-function move(index){if(socket?.readyState===1)socket.send(JSON.stringify({type:"move",index}));}
-function sendRematch(){if(socket?.readyState===1)socket.send(JSON.stringify({type:"rematch"}));}
-function sendChat(){const input=$("chatInput");if(!input||!input.value.trim())return;if(socket?.readyState===1)socket.send(JSON.stringify({type:"chat",text:input.value}));input.value="";}
-function appendChat(m){if(!$("chat"))return;const div=document.createElement("div");div.className="chat-line";div.textContent=`${m.name}: ${m.text}`;$("chat").appendChild(div);}
-async function copyInvite(){const link=location.origin+`/g/${activeRoom}`;try{await navigator.clipboard.writeText(link);alert("لینک دعوت کپی شد!");}catch{prompt("لینک دعوت:",link);}}
-async function copyTelegramInvite(){const link=location.origin+`/g/${activeRoom}`;const share= `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent("بیا تو CYRUS GAMES با هم بازی کنیم!")}`;if(tg?.openTelegramLink)tg.openTelegramLink(share);else window.open(share,"_blank");}
-async function loadLeaders(){try{const r=await fetch("/api/leaderboard");const rows=await r.json();$("leaders").innerHTML=rows.length?rows.map((x,i)=>`<div class="leader-row"><span>${i+1}. ${escapeHtml(x.player_id)} · ${escapeHtml(x.game)}</span><b>${x.best_score}</b></div>`).join(""):"هنوز رکوردی ثبت نشده؛ اولین رکورد رو تو بساز!";}catch{}}
-$("profileBtn").onclick=()=>namePrompt("پروفایل بازیکن","ذخیره",()=>{modal(`<h2>پروفایل ذخیره شد</h2><p>${escapeHtml(myName)}</p>`);});
-window.addEventListener("popstate",()=>{if(socket){socket.close();socket=null;}});
-window.createRoom=createRoom;window.openJoin=openJoin;window.closeModal=closeModal;window.joinRoom=joinRoom;window.move=move;window.copyInvite=copyInvite;window.copyTelegramInvite=copyTelegramInvite;window.sendRematch=sendRematch;window.sendChat=sendChat;
-config();loadLeaders();
-if(pathRoom){joinRoom(pathRoom[1].toUpperCase());}
+$("#createRoom").onclick=async()=>{let box=$("#roomInfo");box.textContent="در حال ساخت اتاق...";try{let r=await fetch("/api/room",{method:"POST"}).then(x=>x.json());let url=location.origin+"/?room="+encodeURIComponent(r.room);box.innerHTML="کد اتاق: "+r.room+"<br><button class='action' id='copy'>کپی لینک دعوت</button>";$("#copy").onclick=()=>navigator.clipboard.writeText(url)}catch{box.textContent="ساخت اتاق ممکن نشد؛ Worker را منتشر کن."}};
+$("#profileBtn").onclick=$("#navProfile").onclick=()=>alert("رکوردهای ذخیره‌شده روی همین دستگاه: "+total());$("#navGames").onclick=()=>$("#games").scrollIntoView({behavior:"smooth"});
+if(window.Telegram?.WebApp){Telegram.WebApp.ready();Telegram.WebApp.expand()}stats();render();

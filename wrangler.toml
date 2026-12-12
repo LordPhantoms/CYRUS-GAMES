@@ -1,7 +1,6 @@
 name = "cyrus-games"
 main = "src/index.js"
 compatibility_date = "2026-12-01"
-compatibility_flags = ["nodejs_compat"]
 
 [assets]
 directory = "./public"
@@ -19,4 +18,3 @@ new_sqlite_classes = ["GameRoom"]
 [vars]
 APP_NAME = "CYRUS GAMES"
 BOT_USERNAME = "YOUR_BOT_USERNAME"
-# Configure BOT_TOKEN as a Worker secret after deployment.

@@ -2,24 +2,22 @@
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<meta name="theme-color" content="#080808"><title>CYRUS GAMES</title>
+<meta name="theme-color" content="#090a0f"><title>CYRUS GAMES</title>
 <link rel="stylesheet" href="/style.css">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
-<header class="nav"><a class="brand" href="/"><span class="mark">C</span><span><b>CYRUS GAMES</b><small>بازی، رقابت، رفاقت</small></span></a><div class="nav-right"><span class="live"><i></i> آنلاین</span><button class="ghost" id="profileBtn">پروفایل</button></div></header>
+<div class="glow g1"></div><div class="glow g2"></div>
+<header><div class="brand"><div class="logo">C</div><div><b>CYRUS <em>GAMES</em></b><small>بازی کن؛ رکورد بساز؛ رقابت کن</small></div></div><button id="profileBtn" class="iconbtn">♙</button></header>
 <main>
-<section class="hero"><div class="hero-copy"><span class="kicker">پلتفرم بازی آنلاین فارسی</span><h1>رفیقات رو دعوت کن.<br><strong>رقابت رو شروع کن.</strong></h1><p>اتاق بساز، لینک اختصاصی بگیر و با دوستات از هرجا بازی کن.</p><div class="hero-buttons"><button class="primary" onclick="document.querySelector('#games').scrollIntoView({behavior:'smooth'})">انتخاب بازی <span>↙</span></button><button class="secondary" onclick="openJoin()">ورود با کد اتاق</button></div><div class="hero-points"><span>● بدون نصب</span><span>● موبایل و دسکتاپ</span><span>● بازی زنده</span></div></div><div class="hero-visual"><div class="orbit o1"></div><div class="orbit o2"></div><div class="controller">✦</div><div class="floating f1">MULTIPLAYER</div><div class="floating f2">PLAY TOGETHER</div></div></section>
-<section class="quick"><div><b id="onlineCount">آنلاین</b><small>آماده رقابت</small></div><div><b>لینک دعوت</b><small>اشتراک‌گذاری سریع</small></div><div><b>رایگان برای شروع</b><small>بدون نصب برنامه</small></div></section>
-<section id="games" class="section"><div class="heading"><div><span class="kicker">GAME LIBRARY</span><h2>بازی موردعلاقه‌ات رو انتخاب کن</h2></div><span class="pill">نسخه آنلاین</span></div><div class="games">
-<article class="game" onclick="createRoom('tictactoe')"><div class="art art-tic"><span>×</span><span>○</span><span>×</span><span>○</span></div><div class="game-text"><b>دوز آنلاین</b><small>دو نفره · نوبتی · زنده</small><p>اتاق بساز و دوستت رو به چالش بکش.</p><button>ساخت اتاق <i>←</i></button></div></article>
-<article class="game" onclick="createRoom('quiz')"><div class="art art-quiz">؟</div><div class="game-text"><b>مسابقه اطلاعات عمومی</b><small>اتاق دوستانه · چندنفره</small><p>در نسخه بعدی با سؤال‌های فارسی کامل می‌شود.</p><button>به‌زودی <i>←</i></button></div><span class="soon">به‌زودی</span></article>
-<article class="game" onclick="createRoom('reaction')"><div class="art art-reaction">⚡</div><div class="game-text"><b>نبرد سرعت</b><small>رقابت سرعت واکنش</small><p>ببین کدومتون سریع‌تر واکنش می‌ده.</p><button>به‌زودی <i>←</i></button></div><span class="soon">به‌زودی</span></article>
-</div></section>
-<section class="section feature"><div><span class="kicker">PLAY WITH FRIENDS</span><h2>یک لینک؛ یک رقابت واقعی</h2><p>اتاق خصوصی بساز، لینک رو برای دوستت بفرست و نتیجه بازی رو زنده ببین.</p></div><div class="feature-card"><div class="feature-icon">↗</div><b>لینک اختصاصی اتاق</b><small>دوستت با باز کردن لینک مستقیم وارد اتاق می‌شه.</small></div></section>
-<section id="leaderboard" class="section"><div class="heading"><div><span class="kicker">TOP PLAYERS</span><h2>جدول برترین‌ها</h2></div></div><div id="leaders" class="leaders">هنوز رکوردی ثبت نشده.</div></section>
-<footer><b>CYRUS GAMES</b><span>ساخته‌شده با ♥ توسط ItzCyrus</span><small>نسخه ۲.۰ · Cloudflare Multiplayer</small></footer>
+<section class="welcome glass"><div><span class="eyebrow">خوش اومدی به دنیای بازی</span><h1>آماده‌ای رکورد <i>بشکنی؟</i></h1><p id="hello">۱۰ بازی اختصاصی، یک دنیا چالش!</p></div><div class="hero-mark">✦</div></section>
+<section class="stats"><div class="stat glass"><small>بازی‌ها</small><b>۱۰</b></div><div class="stat glass"><small>رکوردهای من</small><b id="records">۰</b></div><div class="stat glass"><small>امتیاز کل</small><b id="total">۰</b></div></section>
+<div class="sectionhead"><div><span class="eyebrow">کتابخانه بازی</span><h2>چی بازی کنیم؟</h2></div><span class="live">● آماده بازی</span></div>
+<div class="filters" id="filters"><button class="active" data-filter="all">همه</button><button data-filter="arcade">آرکید</button><button data-filter="skill">مهارتی</button><button data-filter="brain">فکری</button><button data-filter="speed">سرعتی</button></div>
+<div id="games" class="games"></div>
+<section class="glass multiplayer"><div><span class="eyebrow">با دوستات بازی کن</span><h2>اتاق رقابت دونفره</h2><p>یک اتاق بساز و کد دعوت را برای دوستت بفرست.</p></div><button id="createRoom" class="primary">ساخت اتاق +</button><div id="roomInfo" class="roominfo"></div></section>
 </main>
-<div id="modal" class="modal hidden"><div class="modal-card"><button class="close" onclick="closeModal()">×</button><div id="modalContent"></div></div></div>
+<nav class="bottom"><button class="selected">⌂<small>خانه</small></button><button id="navGames">▦<small>بازی‌ها</small></button><button id="navProfile">♙<small>پروفایل</small></button></nav>
+<div id="modal" class="modal hidden"><div class="modalbox glass"><button id="close" class="close">×</button><div id="gameContent"></div></div></div>
 <script src="/app.js"></script>
 </body></html>
