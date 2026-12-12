@@ -6,10 +6,86 @@ export class GameRoom {
  async alarm(){const room=await this.state.storage.get("room");if(room?.started&&!room.ended){room.ended=true;await this.state.storage.put("room",room);this.sendAll({type:"end",scores:room.players})}}
  async webSocketClose(ws){const id=(ws.deserializeAttachment()||{}).player;if(!id)return;const room=await this.state.storage.get("room");if(room?.players?.[id]!==undefined&&!room.started){delete room.players[id];await this.state.storage.put("room",room)}this.sendAll({type:"room",count:Object.keys(room?.players||{}).length})}
 }
-export default {async fetch(request,env){const url=new URL(request.url);
- if(url.pathname==="/api/health")return Response.json({ok:true,app:"CYRUS GAMES",games:10});
- if(url.pathname==="/api/room"&&request.method==="POST")return Response.json({room:env.GAME_ROOMS.newUniqueId().toString()});
- if(url.pathname.startsWith("/api/room/")&&url.pathname.endsWith("/ws")){const room=url.pathname.split("/")[3];if(!room||room.length>128)return new Response("Invalid room",{status:400});return env.GAME_ROOMS.get(env.GAME_ROOMS.idFromString(room)).fetch(new Request("https://room/ws"+url.search,request))}
- if(url.pathname==="/api/telegram/webhook"&&request.method==="POST"){if(env.WEBHOOK_SECRET&&request.headers.get("X-Telegram-Bot-Api-Secret-Token")!==env.WEBHOOK_SECRET)return new Response("Unauthorized",{status:401});const update=await request.json().catch(()=>({})),msg=update.message;if(msg?.chat?.id&&env.BOT_TOKEN){const text="🎮 به CYRUS GAMES خوش آمدی!\\nبرای ورود به دنیای بازی‌ها از دکمه زیر استفاده کن.";const keyboard={inline_keyboard:[[{text:"🚀 ورود به بازی‌ها",web_app:{url:new URL("/",request.url).href}}]]};await fetch("https://api.telegram.org/bot"+env.BOT_TOKEN+"/sendMessage",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({chat_id:msg.chat.id,text,reply_markup:keyboard})})}return new Response("ok")}
- return env.ASSETS.fetch(request)
-}};
+export default {
+ async fetch(request, env) {
+  const url = new URL(request.url);
+
+  if (url.pathname === "/api/health") {
+   return Response.json({ ok: true, app: "CYRUS GAMES", games: 10, telegram: Boolean(env.BOT_TOKEN && env.WEBHOOK_SECRET) });
+  }
+
+  if (url.pathname === "/api/room" && request.method === "POST") {
+   return Response.json({ room: env.GAME_ROOMS.newUniqueId().toString() });
+  }
+
+  if (url.pathname.startsWith("/api/room/") && url.pathname.endsWith("/ws")) {
+   const room = url.pathname.split("/")[3];
+   if (!room || room.length > 128) return new Response("Invalid room", { status: 400 });
+   return env.GAME_ROOMS.get(env.GAME_ROOMS.idFromString(room)).fetch(new Request("https://room/ws" + url.search, request));
+  }
+
+  // Register Telegram's webhook once BOT_TOKEN and WEBHOOK_SECRET have been added as Worker Secrets.
+  if (url.pathname === "/api/telegram/register" && request.method === "POST") {
+   if (!env.BOT_TOKEN || !env.WEBHOOK_SECRET) {
+    return Response.json({ ok: false, error: "Missing BOT_TOKEN or WEBHOOK_SECRET Worker Secret." }, { status: 503 });
+   }
+   if (request.headers.get("Authorization") !== "Bearer " + env.WEBHOOK_SECRET) {
+    return new Response("Unauthorized", { status: 401 });
+   }
+   const webhookUrl = new URL("/api/telegram/webhook", request.url).href;
+   const telegramResponse = await fetch("https://api.telegram.org/bot" + env.BOT_TOKEN + "/setWebhook", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+     url: webhookUrl,
+     secret_token: env.WEBHOOK_SECRET,
+     allowed_updates: ["message"]
+    })
+   });
+   const result = await telegramResponse.json().catch(() => ({}));
+   return Response.json({ ok: Boolean(result.ok), telegram: result }, { status: telegramResponse.ok && result.ok ? 200 : 502 });
+  }
+
+  if (url.pathname === "/api/telegram/webhook" && request.method === "POST") {
+   if (!env.BOT_TOKEN || !env.WEBHOOK_SECRET) {
+    return new Response("Bot is not configured", { status: 503 });
+   }
+   if (request.headers.get("X-Telegram-Bot-Api-Secret-Token") !== env.WEBHOOK_SECRET) {
+    return new Response("Unauthorized", { status: 401 });
+   }
+
+   const update = await request.json().catch(() => ({}));
+   const message = update.message;
+   if (message?.chat?.id) {
+    const incoming = String(message.text || "").trim();
+    const isStart = incoming === "/start" || incoming.startsWith("/start ");
+    const isHelp = incoming === "/help";
+    const text = isStart
+     ? "🎮 به CYRUS GAMES خوش آمدی!\\nبرای شروع بازی روی دکمه زیر بزن."
+     : isHelp
+      ? "راهنمای CYRUS GAMES\\n/start - ورود به بازی‌ها\\n/help - راهنما"
+      : "پیامت دریافت شد! برای ورود به بازی‌ها از دکمه زیر استفاده کن.";
+
+    const keyboard = {
+     inline_keyboard: [[{
+      text: "🚀 ورود به بازی‌ها",
+      web_app: { url: new URL("/", request.url).href }
+     }]]
+    };
+
+    await fetch("https://api.telegram.org/bot" + env.BOT_TOKEN + "/sendMessage", {
+     method: "POST",
+     headers: { "content-type": "application/json" },
+     body: JSON.stringify({
+      chat_id: message.chat.id,
+      text,
+      reply_markup: keyboard
+     })
+    });
+   }
+   return new Response("ok");
+  }
+
+  return env.ASSETS.fetch(request);
+ }
+};
